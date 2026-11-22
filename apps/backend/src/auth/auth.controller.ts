@@ -1,7 +1,8 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from './public.decorator.js';
 import {
+  ResetPasswordDto,
   UsernameAvailabilityDto,
   UsernamePasswordResetDto,
   UsernameSignInDto,
@@ -50,5 +51,20 @@ export class AuthController {
       message:
         'If an account exists for that username or email, a reset link is on its way.',
     };
+  }
+
+  @Post('reset-password')
+  @Public()
+  @ApiOperation({ summary: 'Complete a password reset with a valid token' })
+  async completePasswordReset(@Body() input: ResetPasswordDto) {
+    if (input.newPassword !== input.confirmPassword) {
+      throw new BadRequestException('Passwords do not match.');
+    }
+    await this.auth.resetPasswordWithToken(
+      input.email,
+      input.token,
+      input.newPassword,
+    );
+    return { message: 'Password reset successful.' };
   }
 }

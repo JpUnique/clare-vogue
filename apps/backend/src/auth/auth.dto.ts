@@ -60,3 +60,24 @@ export class UsernamePasswordResetDto {
   @Matches(/^(?:[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}|[^\s@]+@[^\s@]+\.[^\s@]+)$/)
   username!: string;
 }
+
+export class ResetPasswordDto {
+  @IsEmail()
+  @MaxLength(320)
+  email!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(500)
+  token!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(256)
+  newPassword!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(256)
+  confirmPassword!: string;
+}

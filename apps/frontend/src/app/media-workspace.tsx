@@ -429,7 +429,7 @@ export default function MediaWorkspace() {
     setNotice("");
     try {
       const response = await fetch(
-        `${config.apiBaseUrl.replace(/\/$/, "")}/api/v1/auth/forgot-password`,
+        `${config.apiBaseUrl.replace(/\/$/, "")}/api/v1/auth/password-reset`,
         {
           method: "POST",
           credentials: "include",

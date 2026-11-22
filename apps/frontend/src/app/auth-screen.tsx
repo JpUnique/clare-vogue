@@ -291,22 +291,20 @@ export default function AuthScreen({
                         Connect your space
                       </h1>
                       <p className="mt-3 text-sm leading-6 text-white/60">
-                        The running frontend cannot read your Supabase project
-                        URL and publishable key. For Docker Compose, set
-                        <code className="mx-1 text-white/85">SUPABASE_URL</code>
-                        and
-                        <code className="mx-1 text-white/85">
-                          SUPABASE_PUBLISHABLE_KEY
-                        </code>
+                        The running frontend cannot reach your backend server.
+                        For Docker Compose, set
+                        <code className="mx-1 text-white/85">BACKEND_PUBLIC_URL</code>
                         in the repository-root
                         <code className="mx-1 text-white/85">.env</code>
                         and restart the frontend service. For local development,
-                        set those same values in
+                        set
+                        <code className="mx-1 text-white/85">BACKEND_PUBLIC_URL</code>
+                        in
                         <code className="mx-1 text-white/85">
                           apps/frontend/.env.local
                         </code>
-                        and restart the dev server. The secret key is backend
-                        only; never use it here.
+                        and restart the dev server. It should point to your
+                        NestJS backend (e.g., http://localhost:3000).
                       </p>
                     </div>
                   ) : authMode === "checking" ? (
