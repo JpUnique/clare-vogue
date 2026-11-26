@@ -44,11 +44,12 @@ export class SessionService {
    */
   setTokenCookies(response: Response, tokens: SessionTokens) {
     const isProduction = process.env.NODE_ENV === 'production';
+    const sameSitePolicy = isProduction ? 'strict' : 'lax';
 
     response.cookie('accessToken', tokens.accessToken, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'strict',
+      sameSite: sameSitePolicy,
       maxAge: 15 * 60 * 1000, // 15 minutes
       path: '/',
     });
@@ -56,9 +57,9 @@ export class SessionService {
     response.cookie('refreshToken', tokens.refreshToken, {
       httpOnly: true,
       secure: isProduction,
-      sameSite: 'strict',
+      sameSite: sameSitePolicy,
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      path: '/api/v1/auth/refresh',
+      path: '/',
     });
   }
 

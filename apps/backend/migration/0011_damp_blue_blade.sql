@@ -5,10 +5,8 @@ CREATE TABLE "auth_account_profiles" (
 	"full_name" varchar(200) NOT NULL,
 	"phone" varchar(40) NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "auth_account_profiles_username_check" CHECK ("auth_account_profiles"."username" ~ '^[a-z0-9][a-z0-9._-]{2,31}$'),
 	CONSTRAINT "auth_account_profiles_email_check" CHECK (length(btrim("auth_account_profiles"."email")) > 0),
-	CONSTRAINT "auth_account_profiles_name_check" CHECK (length(btrim("auth_account_profiles"."full_name")) > 0),
-	CONSTRAINT "auth_account_profiles_phone_check" CHECK ("auth_account_profiles"."phone" ~ '^\+[1-9][0-9]{7,14}$')
+	CONSTRAINT "auth_account_profiles_name_check" CHECK (length(btrim("auth_account_profiles"."full_name")) > 0)
 );
 --> statement-breakpoint
 ALTER TABLE "auth_account_profiles" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

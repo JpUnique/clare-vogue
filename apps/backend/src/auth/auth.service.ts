@@ -4,13 +4,11 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import * as bcrypt from 'bcryptjs';
+import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { DatabaseService } from '../database/database.service.js';
 import type { UsernameSignUpDto } from './auth.dto.js';
 
-const usernamePattern = /^[a-z0-9][a-z0-9._-]{2,31}$/;
-const phonePattern = /^\+[1-9]\d{7,14}$/;
 
 @Injectable()
 export class AuthService {
@@ -58,14 +56,14 @@ export class AuthService {
     const phone = input.phone.trim();
 
     // Validate inputs
-    if (!usernamePattern.test(username)) {
-      throw new BadRequestException('Invalid username format.');
+    if (username.length < 3 || username.length > 32) {
+      throw new BadRequestException('Username must be 3-32 characters.');
     }
     if (fullName.length === 0 || fullName.length > 200) {
       throw new BadRequestException('Full name must be between 1 and 200 characters.');
     }
-    if (!phonePattern.test(phone)) {
-      throw new BadRequestException('Invalid phone number format.');
+    if (phone.length < 10) {
+      throw new BadRequestException('Phone number is required.');
     }
 
     // Hash password

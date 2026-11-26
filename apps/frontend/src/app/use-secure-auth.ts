@@ -27,7 +27,7 @@ type SecureAuthContextValue = SecureAuthState & SecureAuthActions;
 
 const API_BASE_URL =
   typeof window !== "undefined"
-    ? `http://${window.location.hostname}:30000`
+    ? `http://${window.location.hostname}:5001`
     : "";
 
 /**
@@ -146,6 +146,9 @@ export function useSecureAuth(): SecureAuthContextValue {
     }) => {
       setState((s) => ({ ...s, error: null, loading: true }));
       try {
+        console.log("🔗 API_BASE_URL:", API_BASE_URL);
+        console.log("📡 Fetching:", `${API_BASE_URL}/api/v1/auth/sign-up`);
+
         const response = await fetch(`${API_BASE_URL}/api/v1/auth/sign-up`, {
           method: "POST",
           credentials: "include",
@@ -153,12 +156,15 @@ export function useSecureAuth(): SecureAuthContextValue {
           body: JSON.stringify(data),
         });
 
+        console.log("📥 Response status:", response.status);
+
         if (!response.ok) {
           const error = await response.json().catch(() => ({}));
           throw new Error(error.message || "Sign up failed");
         }
 
         const result = await response.json();
+        console.log("✅ Signup response:", result);
 
         if (result.confirmationRequired) {
           setState((s) => ({
@@ -170,6 +176,7 @@ export function useSecureAuth(): SecureAuthContextValue {
           throw new Error("Email verification required");
         }
 
+        console.log("🎉 Setting authenticated state:", result.user);
         setState({
           status: "authenticated",
           user: result.user,
@@ -178,6 +185,7 @@ export function useSecureAuth(): SecureAuthContextValue {
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Sign up failed";
+        console.error("❌ Signup error in hook:", message, err);
         setState((s) => ({
           ...s,
           status: "unauthenticated",

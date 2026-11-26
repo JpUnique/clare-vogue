@@ -35,6 +35,7 @@ export default function MediaWorkspaceSecure() {
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState("");
   const [accentIndex, setAccentIndex] = useState(0);
+  const [lampOn, setLampOn] = useState(false); // Initially OFF to show lamp visual
 
   // Password reset specific states
   const [resetToken, setResetToken] = useState("");
@@ -45,7 +46,7 @@ export default function MediaWorkspaceSecure() {
   // Create ApiRequest function for authenticated API calls
   const apiRequest = (async (path: string, init: RequestInit = {}) => {
     const response = await fetch(
-      `http://${typeof window !== "undefined" ? window.location.hostname : "localhost"}:30000/api/v1${path}`,
+      `http://${typeof window !== "undefined" ? window.location.hostname : "localhost"}:5001/api/v1${path}`,
       {
         ...init,
         credentials: "include", // Include cookies
@@ -100,12 +101,13 @@ export default function MediaWorkspaceSecure() {
 
     try {
       const normalizedUsername = username.trim().toLowerCase();
-      if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(normalizedUsername)) {
-        throw new Error(
-          "Username must be 3-32 chars, start with letter/number, and contain only letters, numbers, dots, dashes, or underscores"
-        );
+      console.log("🔐 Signup attempt:", { username: normalizedUsername, email, fullName, phone });
+
+      if (!normalizedUsername || normalizedUsername.length < 3 || normalizedUsername.length > 32) {
+        throw new Error("Username must be 3-32 characters");
       }
 
+      console.log("📤 Sending signup request...");
       await auth.signup({
         username: normalizedUsername,
         email: email.trim(),
@@ -113,11 +115,16 @@ export default function MediaWorkspaceSecure() {
         fullName: fullName.trim(),
         phone: phone.trim(),
       });
+      console.log("✅ Signup successful!");
       setPassword("");
+      // Redirect to refresh session
+      setTimeout(() => {
+        window.location.href = "/";
+      }, 500);
     } catch (err) {
-      setLocalError(
-        err instanceof Error ? err.message : "Sign up failed. Please try again."
-      );
+      const errorMsg = err instanceof Error ? err.message : "Sign up failed. Please try again.";
+      console.error("❌ Signup error:", errorMsg, err);
+      setLocalError(errorMsg);
     } finally {
       setBusy(false);
     }
@@ -236,7 +243,8 @@ export default function MediaWorkspaceSecure() {
           fullName={fullName}
           phone={phone}
           username={username}
-          lampOn={false}
+          countryCode="+234"
+          lampOn={lampOn}
           mfaQrCode=""
           notice=""
           otp=""
@@ -250,8 +258,9 @@ export default function MediaWorkspaceSecure() {
           onEmailChange={setEmail}
           onFullNameChange={setFullName}
           onPhoneChange={setPhone}
+          onCountryCodeChange={() => {}}
           onUsernameChange={setUsername}
-          onLampToggle={() => {}}
+          onLampToggle={() => setLampOn(!lampOn)}
           onMfaSubmit={() => {}}
           onOtpChange={() => {}}
           onPasswordChange={setPassword}
@@ -266,12 +275,6 @@ export default function MediaWorkspaceSecure() {
           onSignUp={() => goToSignUp()}
           onTabChange={() => goToSignUp()}
         />
-        <button
-          onClick={goToForgotPassword}
-          className="fixed bottom-6 right-6 text-slate-400 hover:text-slate-300 text-sm"
-        >
-          Forgot password?
-        </button>
       </main>
     );
   }
@@ -281,7 +284,7 @@ export default function MediaWorkspaceSecure() {
       <main className="relative isolate min-h-screen overflow-hidden bg-[#08090d] text-white transition-colors duration-700">
         <AuthScreen
           authConfigured={true}
-          authMode="enroll"
+          authMode="sign-in"
           authTab="sign-up"
           busy={busy}
           email={email}
@@ -289,7 +292,8 @@ export default function MediaWorkspaceSecure() {
           fullName={fullName}
           phone={phone}
           username={username}
-          lampOn={false}
+          countryCode="+234"
+          lampOn={lampOn}
           mfaQrCode=""
           notice=""
           otp=""
@@ -303,8 +307,9 @@ export default function MediaWorkspaceSecure() {
           onEmailChange={setEmail}
           onFullNameChange={setFullName}
           onPhoneChange={setPhone}
+          onCountryCodeChange={() => {}}
           onUsernameChange={setUsername}
-          onLampToggle={() => {}}
+          onLampToggle={() => setLampOn(!lampOn)}
           onMfaSubmit={() => {}}
           onOtpChange={() => {}}
           onPasswordChange={setPassword}

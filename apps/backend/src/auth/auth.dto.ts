@@ -1,7 +1,6 @@
 import {
   IsEmail,
   IsString,
-  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -10,7 +9,6 @@ export class UsernameSignInDto {
   @IsString()
   @MinLength(3)
   @MaxLength(320)
-  @Matches(/^(?:[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}|[^\s@]+@[^\s@]+\.[^\s@]+)$/)
   username!: string;
 
   @IsString()
@@ -23,7 +21,6 @@ export class UsernameSignUpDto {
   @IsString()
   @MinLength(3)
   @MaxLength(32)
-  @Matches(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/)
   username!: string;
 
   @IsEmail()
@@ -41,7 +38,8 @@ export class UsernameSignUpDto {
   fullName!: string;
 
   @IsString()
-  @Matches(/^\+[1-9][0-9]{7,14}$/)
+  @MinLength(10)
+  @MaxLength(15)
   phone!: string;
 }
 
@@ -49,7 +47,6 @@ export class UsernameAvailabilityDto {
   @IsString()
   @MinLength(3)
   @MaxLength(32)
-  @Matches(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/)
   username!: string;
 }
 
@@ -57,7 +54,6 @@ export class UsernamePasswordResetDto {
   @IsString()
   @MinLength(3)
   @MaxLength(320)
-  @Matches(/^(?:[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}|[^\s@]+@[^\s@]+\.[^\s@]+)$/)
   username!: string;
 }
 

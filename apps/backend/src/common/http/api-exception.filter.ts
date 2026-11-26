@@ -33,6 +33,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
       exception instanceof Error ? exception.name : 'UnknownException';
 
     if (statusCode >= 500) {
+      const errorMessage = exception instanceof Error ? exception.message : String(exception);
+      const errorStack = exception instanceof Error ? exception.stack : undefined;
       this.logger.error(
         JSON.stringify({
           event: 'http_request_failed',
@@ -41,8 +43,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
           path: request.originalUrl,
           statusCode,
           errorName,
+          errorMessage,
         }),
       );
+      if (errorStack) {
+        this.logger.error(`Stack trace:\n${errorStack}`);
+      }
     }
 
     const body = this.createErrorBody(

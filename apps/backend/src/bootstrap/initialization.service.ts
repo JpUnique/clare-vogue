@@ -3,7 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Pool } from 'pg';
 import { DatabaseService } from '../database/database.service.js';
+import { MigrationRunner } from '../database/migrations.js';
 
 @Injectable()
 export class InitializationService implements OnModuleInit {
@@ -71,8 +73,21 @@ export class InitializationService implements OnModuleInit {
     try {
       this.logger.log('Checking database migrations...');
       await this.database.checkReadiness();
-      // Migrations are managed by drizzle-kit and run automatically via the database setup
-      this.logger.log('Database is ready');
+
+      // Run migrations using the migration runner
+      const databaseUrl = this.config.get<string>('DATABASE_URL');
+      if (!databaseUrl) {
+        this.logger.warn('DATABASE_URL not configured, skipping migrations');
+        return;
+      }
+
+      const pool = new Pool({ connectionString: databaseUrl });
+      const migrationRunner = new MigrationRunner(pool);
+
+      await migrationRunner.runMigrations();
+      await pool.end();
+
+      this.logger.log('All database migrations completed successfully');
     } catch (error) {
       this.logger.warn(`Database check failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
