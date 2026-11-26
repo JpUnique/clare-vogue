@@ -7,6 +7,7 @@ import {
   UsernameSignInDto,
   UsernameSignUpDto,
   UsernamePasswordResetDto,
+  UsernameAvailabilityDto,
 } from './auth.dto.js';
 
 /**
@@ -91,6 +92,7 @@ export class AuthControllerV2 {
 
     return {
       success: true,
+      confirmationRequired: false,
       user: {
         id: payload.userId,
         username: payload.username,
@@ -192,6 +194,7 @@ export class AuthControllerV2 {
    * Uses httpOnly cookie automatically
    */
   @Post('session')
+  @Public()
   async getSession(@Req() request: Request) {
     const accessToken = request.cookies.accessToken;
 
@@ -214,4 +217,20 @@ export class AuthControllerV2 {
       },
     };
   }
+
+
+  /**
+   * Check if username is available for registration
+   */
+  @Post('username-availability')
+  @Public()
+  async checkUsernameAvailability(
+    @Body() input: UsernameAvailabilityDto,
+  ): Promise<{ available: boolean }> {
+    const available = await this.authService.isUsernameAvailable(
+      input.username,
+    );
+    return { available };
+  }
+
 }
