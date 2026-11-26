@@ -26,6 +26,7 @@ type AuthScreenProps = {
   fullName: string;
   phone: string;
   username: string;
+  countryCode: string;
   lampOn: boolean;
   mfaQrCode: string;
   notice: string;
@@ -40,6 +41,7 @@ type AuthScreenProps = {
   onEmailChange: (value: string) => void;
   onFullNameChange: (value: string) => void;
   onPhoneChange: (value: string) => void;
+  onCountryCodeChange: (value: string) => void;
   onUsernameChange: (value: string) => void;
   onLampToggle: () => void;
   onMfaSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -68,6 +70,7 @@ export default function AuthScreen({
   fullName,
   phone,
   username,
+  countryCode,
   lampOn,
   mfaQrCode,
   notice,
@@ -82,6 +85,7 @@ export default function AuthScreen({
   onEmailChange,
   onFullNameChange,
   onPhoneChange,
+  onCountryCodeChange,
   onUsernameChange,
   onLampToggle,
   onMfaSubmit,
@@ -404,22 +408,17 @@ export default function AuthScreen({
                         ))}
                       </div>
 
-                      <div className="mb-6">
+                      <div className="mb-4">
                         <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45">
                           {authTab === "sign-in"
                             ? "Welcome back"
                             : "Make it yours"}
                         </p>
-                        <h1 className="mt-2 font-serif text-3xl tracking-tight text-white sm:text-[2.1rem]">
+                        <h1 className="mt-1.5 font-serif text-3xl tracking-tight text-white sm:text-[2.1rem]">
                           {authTab === "sign-in"
                             ? "Your next chapter awaits."
                             : "Create your atelier space."}
                         </h1>
-                        <p className="mt-2 text-sm leading-6 text-white/55">
-                          {authTab === "sign-in"
-                            ? "Sign in to keep every fitting, detail, and finished look close at hand."
-                            : "Save each client’s style journey in one private, beautifully organized place."}
-                        </p>
                       </div>
 
                       {authTab === "sign-in" ? (
@@ -486,14 +485,6 @@ export default function AuthScreen({
                               />
                               Remember me
                             </label>
-                            <button
-                              className="font-medium transition hover:text-[var(--auth-accent)] disabled:opacity-50"
-                              disabled={busy}
-                              onClick={onResetPassword}
-                              type="button"
-                            >
-                              Forgot password?
-                            </button>
                           </div>
                           <button
                             className="flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-semibold text-[#11131a] shadow-[0_12px_34px_-18px_var(--auth-accent)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
@@ -510,7 +501,7 @@ export default function AuthScreen({
                           </p>
                         </form>
                       ) : (
-                        <form className="space-y-4" onSubmit={onSignUp}>
+                        <form className="space-y-2" onSubmit={onSignUp}>
                           <label className="block text-sm font-medium text-white/75">
                             Your name
                             <input
@@ -530,18 +521,12 @@ export default function AuthScreen({
                               className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition placeholder:text-white/25 focus:border-[var(--auth-accent)] focus:ring-2 focus:ring-[var(--auth-accent)]/20"
                               autoComplete="username"
                               placeholder="Choose a unique username"
-                              pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,31}"
-                              title="Use 3–32 letters, numbers, dots, underscores, or hyphens."
                               required
                               value={username}
                               onChange={(event) =>
                                 onUsernameChange(event.target.value)
                               }
                             />
-                            <span className="mt-1.5 block text-xs text-white/45">
-                              3–32 characters; letters, numbers, dots,
-                              underscores, and hyphens only.
-                            </span>
                           </label>
                           <label className="block text-sm font-medium text-white/75">
                             Email address
@@ -559,23 +544,50 @@ export default function AuthScreen({
                           </label>
                           <label className="block text-sm font-medium text-white/75">
                             Phone number
-                            <input
-                              className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition placeholder:text-white/25 focus:border-[var(--auth-accent)] focus:ring-2 focus:ring-[var(--auth-accent)]/20"
-                              type="tel"
-                              autoComplete="tel"
-                              placeholder="+2348012345678"
-                              pattern="\+[1-9][0-9]{7,14}"
-                              title="Include your country code, for example +2348012345678."
-                              required
-                              value={phone}
-                              onChange={(event) =>
-                                onPhoneChange(event.target.value)
-                              }
-                            />
-                            <span className="mt-1 block text-xs text-white/40">
-                              Include your country code; this is saved as
-                              contact information, not SMS verification.
-                            </span>
+                            <div className="mt-2 flex items-stretch gap-2">
+                              <select
+                                className="w-32 rounded-xl border border-white/10 bg-black/20 px-3 py-3 pr-7 text-sm text-white outline-none transition appearance-none bg-no-repeat focus:border-[var(--auth-accent)] focus:ring-2 focus:ring-[var(--auth-accent)]/20"
+                                style={{
+                                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23ffffff' opacity='0.6' d='M1 4l5 5 5-5z'/%3E%3C/svg%3E")`,
+                                  backgroundPosition: 'right 8px center',
+                                }}
+                                value={countryCode}
+                                onChange={(event) =>
+                                  onCountryCodeChange(event.target.value)
+                                }
+                                required
+                              >
+                                <option value="+1">🇺🇸 +1</option>
+                                <option value="+44">🇬🇧 +44</option>
+                                <option value="+234">🇳🇬 +234</option>
+                                <option value="+27">🇿🇦 +27</option>
+                                <option value="+254">🇰🇪 +254</option>
+                                <option value="+256">🇺🇬 +256</option>
+                                <option value="+255">🇹🇿 +255</option>
+                                <option value="+212">🇲🇦 +212</option>
+                                <option value="+33">🇫🇷 +33</option>
+                                <option value="+49">🇩🇪 +49</option>
+                                <option value="+39">🇮🇹 +39</option>
+                                <option value="+34">🇪🇸 +34</option>
+                                <option value="+91">🇮🇳 +91</option>
+                                <option value="+86">🇨🇳 +86</option>
+                                <option value="+81">🇯🇵 +81</option>
+                                <option value="+61">🇦🇺 +61</option>
+                                <option value="+64">🇳🇿 +64</option>
+                                <option value="+1">🇨🇦 +1</option>
+                              </select>
+                              <input
+                                className="flex-1 rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition placeholder:text-white/25 focus:border-[var(--auth-accent)] focus:ring-2 focus:ring-[var(--auth-accent)]/20"
+                                type="tel"
+                                autoComplete="tel-national"
+                                placeholder="8012345678"
+                                required
+                                value={phone}
+                                onChange={(event) =>
+                                  onPhoneChange(event.target.value)
+                                }
+                              />
+                            </div>
                           </label>
                           <label className="block text-sm font-medium text-white/75">
                             Create a password
