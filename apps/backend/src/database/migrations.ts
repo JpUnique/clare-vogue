@@ -4,12 +4,6 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { Pool } from 'pg';
 
-interface MigrationRecord {
-  id: string;
-  name: string;
-  executed_at: Date;
-}
-
 export class MigrationRunner {
   private pool: Pool;
   private migrationsDir: string;
@@ -21,7 +15,6 @@ export class MigrationRunner {
   }
 
   async initialize(): Promise<void> {
-    // Create migrations tracking table if it doesn't exist
     await this.pool.query(`
       CREATE TABLE IF NOT EXISTS "__drizzle_migrations" (
         id SERIAL PRIMARY KEY,
@@ -45,12 +38,34 @@ export class MigrationRunner {
   async getMigrationFiles(): Promise<string[]> {
     try {
       const files = await fs.readdir(this.migrationsDir);
-      return files
-        .filter((f) => f.endsWith('.sql'))
-        .sort(); // Sort alphabetically to ensure order
+      return files.filter((f) => f.endsWith('.sql')).sort();
     } catch {
       console.warn(`Migrations directory not found: ${this.migrationsDir}`);
       return [];
+    }
+  }
+
+  async tableExists(tableName: string): Promise<boolean> {
+    try {
+      const result = await this.pool.query(
+        `SELECT 1 FROM information_schema.tables WHERE table_name = $1`,
+        [tableName]
+      );
+      return result.rows.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  async policyExists(policyName: string, tableName: string): Promise<boolean> {
+    try {
+      const result = await this.pool.query(
+        `SELECT 1 FROM pg_policies WHERE policyname = $1 AND tablename = $2`,
+        [policyName, tableName]
+      );
+      return result.rows.length > 0;
+    } catch {
+      return false;
     }
   }
 
@@ -59,31 +74,40 @@ export class MigrationRunner {
 
     try {
       await this.initialize();
-      const executedMigrations = await this.getExecutedMigrations();
       const migrationFiles = await this.getMigrationFiles();
 
-      console.log(`[Migrations] Found ${migrationFiles.length} migration files, ${executedMigrations.size} already executed`);
+      console.log(`[Migrations] Found ${migrationFiles.length} migration files`);
 
       if (migrationFiles.length === 0) {
         console.log('[Migrations] No migration files found');
         return;
       }
 
-      const pendingMigrations = migrationFiles.filter(
-        (f) => !executedMigrations.has(f)
-      );
-
-      if (pendingMigrations.length === 0) {
-        console.log('[Migrations] ✓ All migrations already executed');
+      // Check if main tables exist
+      const authTableExists = await this.tableExists('auth_account_profiles');
+      const policyExists = await this.policyExists('auth_account_profiles_insert_allow', 'auth_account_profiles');
+      
+      if (authTableExists && policyExists) {
+        console.log('[Migrations] ✓ All database setup complete');
         return;
       }
 
-      console.log(`[Migrations] Found ${pendingMigrations.length} pending migrations: ${pendingMigrations.join(', ')}`);
+      if (!authTableExists) {
+        console.log('[Migrations] Database tables missing - running all migrations...');
+      } else if (!policyExists) {
+        console.log('[Migrations] RLS policies missing - re-running migrations 0015...');
+      }
 
-      for (const file of pendingMigrations) {
+      // Clear migration tracking to allow fresh run
+      try {
+        await this.pool.query('DELETE FROM "__drizzle_migrations"');
+      } catch {
+        // Table might not exist yet
+      }
+
+      for (const file of migrationFiles) {
         console.log(`[Migrations] Executing: ${file}`);
         await this.executeMigration(file);
-        console.log(`[Migrations] ✓ Completed: ${file}`);
       }
 
       console.log('[Migrations] ✓ All migrations completed successfully');
@@ -91,40 +115,40 @@ export class MigrationRunner {
       console.error('[Migrations] ✗ Migration failed:', error);
       throw error;
     }
-
-    console.log('✓ All migrations completed successfully');
   }
 
-  private async executeMigration(filename: string): Promise<void> {
-    const filepath = path.join(this.migrationsDir, filename);
+  private async executeMigration(fileName: string): Promise<void> {
+    const filePath = path.join(this.migrationsDir, fileName);
+    const sql = await fs.readFile(filePath, 'utf-8');
 
-    try {
-      const sql = await fs.readFile(filepath, 'utf-8');
+    const statements = sql
+      .split('--> statement-breakpoint')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
 
-      // Split by statement-breakpoint comments used by Drizzle
-      const statements = sql
-        .split('--> statement-breakpoint')
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0);
-
-      console.log(`Executing migration: ${filename}`);
-
-      for (const statement of statements) {
-        if (statement.trim()) {
-          await this.pool.query(statement);
+    for (const statement of statements) {
+      try {
+        await this.pool.query(statement);
+      } catch (error: any) {
+        const msg = error.message || '';
+        // Only ignore specific idempotent errors
+        if (msg.includes('already exists') || msg.includes('duplicate key')) {
+          console.log(`[Migrations]   (skipped: ${msg.split('\n')[0]})`);
+        } else {
+          console.error(`[Migrations] Error in ${fileName}: ${msg}`);
+          throw error;
         }
       }
+    }
 
-      // Record migration as executed
+    // Record migration
+    try {
       await this.pool.query(
         'INSERT INTO "__drizzle_migrations" (name) VALUES ($1)',
-        [filename]
+        [fileName]
       );
-
-      console.log(`✓ ${filename}`);
-    } catch (error) {
-      console.error(`✗ Migration failed: ${filename}`);
-      throw error;
+    } catch {
+      // Already recorded
     }
   }
 }
