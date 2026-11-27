@@ -93,11 +93,12 @@ export class DatabaseService implements OnModuleDestroy {
       throw new ServiceUnavailableException('Database is not configured.');
     }
 
-    const { rows } = await this.pool.query<{ email: string | null }>(
-      'SELECT public.resolve_auth_account_email($1) AS email',
-      [username],
-    );
-    return rows[0]?.email ?? null;
+    const query = `
+      SELECT email FROM auth_account_profiles WHERE username = $1 LIMIT 1
+    `;
+
+    const result = await this.pool.query(query, [username.toLowerCase()]);
+    return result.rows[0]?.email ?? null;
   }
 
   async registerAuthAccountProfile(profile: {
@@ -126,21 +127,19 @@ export class DatabaseService implements OnModuleDestroy {
   async getAuthAccountByEmail(
     email: string,
   ): Promise<{ userId: string; username: string; passwordHash: string } | null> {
-    if (!this.database) {
+    if (!this.pool) {
       throw new ServiceUnavailableException('Database is not configured.');
     }
 
-    const result = await this.database
-      .select({
-        userId: schema.authAccountProfiles.userId,
-        username: schema.authAccountProfiles.username,
-        passwordHash: schema.authAccountProfiles.passwordHash,
-      })
-      .from(schema.authAccountProfiles)
-      .where(eq(schema.authAccountProfiles.email, email.toLowerCase()))
-      .limit(1);
+    const query = `
+      SELECT user_id as "userId", username, password_hash as "passwordHash"
+      FROM auth_account_profiles
+      WHERE email = $1
+      LIMIT 1
+    `;
 
-    return result[0] ?? null;
+    const result = await this.pool.query(query, [email.toLowerCase()]);
+    return result.rows[0] ?? null;
   }
 
   async createAuthAccountWithPassword(profile: {
@@ -151,18 +150,24 @@ export class DatabaseService implements OnModuleDestroy {
     phone: string;
     passwordHash: string;
   }): Promise<void> {
-    if (!this.database) {
+    if (!this.pool) {
       throw new ServiceUnavailableException('Database is not configured.');
     }
 
-    await this.database.insert(schema.authAccountProfiles).values({
-      userId: profile.userId as any,
-      username: profile.username,
-      email: profile.email.toLowerCase(),
-      fullName: profile.fullName,
-      phone: profile.phone,
-      passwordHash: profile.passwordHash,
-    });
+    const query = `
+      INSERT INTO auth_account_profiles 
+      (user_id, username, email, full_name, phone, password_hash, created_at)
+      VALUES ($1, $2, $3, $4, $5, $6, NOW())
+    `;
+
+    await this.pool.query(query, [
+      profile.userId,
+      profile.username.toLowerCase(),
+      profile.email.toLowerCase(),
+      profile.fullName,
+      profile.phone,
+      profile.passwordHash,
+    ]);
   }
 
   async updateAuthAccountPassword(
