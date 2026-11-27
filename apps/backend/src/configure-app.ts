@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import { ApiExceptionFilter } from './common/http/api-exception.filter.js';
 import { requestIdMiddleware } from './common/http/request-id.middleware.js';
 import { parseCorsOrigins } from './config/environment.js';
@@ -15,6 +16,7 @@ export function configureApp(
 
   app.useLogger(new ConsoleLogger({ json: true }));
   app.use(requestIdMiddleware);
+  app.use(cookieParser());
   app.use(helmet());
   app.enableCors({
     origin: parseCorsOrigins(config.getOrThrow<string>('CORS_ORIGINS')),
