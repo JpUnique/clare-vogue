@@ -7,12 +7,12 @@ import (
 )
 
 type SignUpRequest struct {
-	Username           string `json:"username" binding:"required"`
-	Email              string `json:"email" binding:"required"`
-	Password           string `json:"password" binding:"required"`
-	PasswordConfirm    string `json:"passwordConfirm" binding:"required"`
-	FullName           string `json:"fullName" binding:"required"`
-	Phone              *string `json:"phone"`
+	Username        string  `json:"username" binding:"required"`
+	Email           string  `json:"email" binding:"required"`
+	Password        string  `json:"password" binding:"required"`
+	PasswordConfirm string  `json:"passwordConfirm" binding:"required"`
+	FullName        string  `json:"fullName" binding:"required"`
+	Phone           *string `json:"phone"`
 }
 
 type SignInRequest struct {

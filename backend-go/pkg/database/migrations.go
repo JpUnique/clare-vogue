@@ -10,6 +10,7 @@ import (
 )
 
 // migrationFS embeds all SQL migration files from the migrations directory.
+//
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -16,7 +17,7 @@ type AuthAccount struct {
 	PasswordHash string
 	FullName     string
 	Phone        string
-	CreatedAt    string
+	CreatedAt    time.Time
 }
 
 // PasswordResetToken represents a password reset token record.
@@ -48,11 +49,18 @@ func (db *DB) ResolveAuthAccountEmail(ctx context.Context, username string) (str
 	return email, nil
 }
 
-// GetAuthAccountByEmail retrieves account details by email using SECURITY DEFINER function.
+// GetAuthAccountByEmail retrieves account details by email.
 //
-// SQL: SELECT * FROM get_auth_account_by_email($1)
+// SQL: SELECT user_id, username, email, full_name, phone, password_hash, created_at
+//
+//	FROM auth_account_profiles WHERE email = $1 LIMIT 1
 func (db *DB) GetAuthAccountByEmail(ctx context.Context, email string) (*AuthAccount, error) {
-	const query = `SELECT * FROM get_auth_account_by_email($1)`
+	const query = `
+		SELECT user_id, username, email, full_name, phone, password_hash, created_at
+		FROM auth_account_profiles
+		WHERE email = $1
+		LIMIT 1
+	`
 
 	var account AuthAccount
 	err := db.pool.QueryRow(ctx, query, email).Scan(
@@ -75,9 +83,12 @@ func (db *DB) GetAuthAccountByEmail(ctx context.Context, email string) (*AuthAcc
 	return &account, nil
 }
 
-// CreateAuthAccountWithPassword creates a new auth account with password using SECURITY DEFINER function.
+// CreateAuthAccountWithPassword creates a new auth account with password.
 //
-// SQL: SELECT create_auth_account_with_password($1, $2, $3, $4, $5, $6)
+// SQL: INSERT INTO auth_account_profiles
+//
+//	(user_id, username, email, full_name, phone, password_hash)
+//	VALUES ($1, $2, $3, $4, $5, $6)
 func (db *DB) CreateAuthAccountWithPassword(ctx context.Context, profile struct {
 	UserID       string
 	Username     string
@@ -86,7 +97,12 @@ func (db *DB) CreateAuthAccountWithPassword(ctx context.Context, profile struct 
 	Phone        string
 	PasswordHash string
 }) error {
-	const query = `SELECT create_auth_account_with_password($1, $2, $3, $4, $5, $6)`
+	const query = `
+		INSERT INTO auth_account_profiles
+		(user_id, username, email, full_name, phone, password_hash)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (user_id) DO NOTHING
+	`
 
 	if _, err := db.pool.Exec(ctx, query,
 		profile.UserID,
@@ -105,8 +121,9 @@ func (db *DB) CreateAuthAccountWithPassword(ctx context.Context, profile struct 
 // UpdateAuthAccountPassword updates the password hash for an account.
 //
 // SQL: UPDATE auth_account_profiles
-//      SET password_hash = $1
-//      WHERE email = $2
+//
+//	SET password_hash = $1
+//	WHERE email = $2
 func (db *DB) UpdateAuthAccountPassword(ctx context.Context, email, passwordHash string) error {
 	const query = `
 		UPDATE auth_account_profiles
@@ -124,8 +141,9 @@ func (db *DB) UpdateAuthAccountPassword(ctx context.Context, email, passwordHash
 // CreatePasswordResetToken creates a new password reset token.
 //
 // SQL: INSERT INTO password_reset_tokens
-//      (user_id, token, expires_at, created_at)
-//      VALUES ($1, $2, to_timestamp($3), NOW())
+//
+//	(user_id, token, expires_at, created_at)
+//	VALUES ($1, $2, to_timestamp($3), NOW())
 func (db *DB) CreatePasswordResetToken(ctx context.Context, userID, token string, expiresAt int64) error {
 	const query = `
 		INSERT INTO password_reset_tokens (user_id, token, expires_at, created_at)
@@ -142,7 +160,8 @@ func (db *DB) CreatePasswordResetToken(ctx context.Context, userID, token string
 // GetPasswordResetToken retrieves a password reset token by token string.
 //
 // SQL: SELECT user_id, EXTRACT(EPOCH FROM expires_at)
-//      FROM password_reset_tokens WHERE token = $1 LIMIT 1
+//
+//	FROM password_reset_tokens WHERE token = $1 LIMIT 1
 func (db *DB) GetPasswordResetToken(ctx context.Context, token string) (*PasswordResetToken, error) {
 	const query = `
 		SELECT user_id, EXTRACT(EPOCH FROM expires_at)
@@ -417,13 +436,13 @@ func (db *DB) GetOrder(ctx context.Context, orderID, businessID string) (*Order,
 
 // PurchaseItem represents a workroom purchase item.
 type PurchaseItem struct {
-	ID        string
+	ID         string
 	BusinessID string
-	Name      string
-	Quantity  int
-	UnitPrice float64
-	Status    string
-	CreatedAt string
+	Name       string
+	Quantity   int
+	UnitPrice  float64
+	Status     string
+	CreatedAt  string
 }
 
 // CreatePurchaseItem creates a purchase item.
@@ -560,7 +579,8 @@ func (db *DB) GetUserBusinessID(ctx context.Context, userID string) (string, err
 // CreateCustomerEvent creates an audit event for a customer.
 //
 // SQL: INSERT INTO customer_events (business_id, customer_id, actor_id, event_type, metadata)
-//      VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at
+//
+//	VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at
 func (db *DB) CreateCustomerEvent(ctx context.Context, businessID, customerID, actorID, eventType, metadata string) (string, error) {
 	const query = `
 		INSERT INTO customer_events (business_id, customer_id, actor_id, event_type, metadata)

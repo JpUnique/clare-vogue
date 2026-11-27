@@ -16,8 +16,8 @@ type Config struct {
 	DatabaseConnectionTimeout int
 
 	// Server
-	Port      int
-	NodeEnv   string
+	Port        int
+	NodeEnv     string
 	CORSOrigins []string
 
 	// JWT

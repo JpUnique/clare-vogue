@@ -21,13 +21,13 @@ func NewHandler(service *AuthService, sessionService *SessionService) *Handler {
 }
 
 type SignUpResponse struct {
-	Success              bool   `json:"success"`
-	ConfirmationRequired bool   `json:"confirmationRequired"`
-	User                 *User  `json:"user,omitempty"`
+	Success              bool  `json:"success"`
+	ConfirmationRequired bool  `json:"confirmationRequired"`
+	User                 *User `json:"user,omitempty"`
 }
 
 type SignInResponse struct {
-	Success bool `json:"success"`
+	Success bool  `json:"success"`
 	User    *User `json:"user"`
 }
 
