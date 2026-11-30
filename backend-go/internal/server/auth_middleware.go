@@ -2,12 +2,11 @@ package server
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/jpunique/clare-vogue/backend/pkg/auth"
-	"github.com/jpunique/clare-vogue/backend/pkg/database"
+	authservice "github.com/jpunique/clare-vogue/backend/pkg/auth/service"
 )
 
 // AuthMiddleware verifies JWT token and extracts user/business context.
-func newAuthMiddleware(sessionService *auth.SessionService, db *database.DB) gin.HandlerFunc {
+func newAuthMiddleware(sessionService *authservice.SessionService, accounts *authservice.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		accessToken, err := c.Cookie("accessToken")
 		if err != nil || accessToken == "" {
@@ -37,7 +36,7 @@ func newAuthMiddleware(sessionService *auth.SessionService, db *database.DB) gin
 		c.Set("email", payload.Email)
 
 		// Set business_id from user's business membership
-		businessID, err := db.GetUserBusinessID(c.Request.Context(), payload.UserID)
+		businessID, err := accounts.UserBusinessID(c.Request.Context(), payload.UserID)
 		if err == nil && businessID != "" {
 			c.Set("business_id", businessID)
 		}
