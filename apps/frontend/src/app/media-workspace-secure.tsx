@@ -6,6 +6,7 @@ import ForgotPasswordScreen from "./forgot-password-screen";
 import ResetPasswordScreen from "./reset-password-screen";
 import LiveWorkroom from "./live-workroom";
 import AuthScreen from "./auth-screen";
+import { getApiBaseUrl } from "./api-base-url";
 
 type ScreenMode =
   | "sign-in"
@@ -45,17 +46,25 @@ export default function MediaWorkspaceSecure() {
 
   // Create ApiRequest function for authenticated API calls
   const apiRequest = (async (path: string, init: RequestInit = {}) => {
-    const response = await fetch(
-      `http://${typeof window !== "undefined" ? window.location.hostname : "localhost"}:5001/api/v1${path}`,
-      {
+    const apiBaseUrl = await getApiBaseUrl();
+    const url = `${apiBaseUrl}/api/v1${path}`;
+    const requestOptions: RequestInit = {
         ...init,
         credentials: "include", // Include cookies
         headers: {
           ...(init.body ? { "Content-Type": "application/json" } : {}),
           ...init.headers,
         },
-      }
-    );
+    };
+    const send = () => fetch(url, requestOptions);
+    let response = await send();
+    if (response.status === 401) {
+      const refreshed = await fetch(`${apiBaseUrl}/api/v1/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (refreshed.ok) response = await send();
+    }
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
@@ -101,21 +110,18 @@ export default function MediaWorkspaceSecure() {
 
     try {
       const normalizedUsername = username.trim().toLowerCase();
-      console.log("🔐 Signup attempt:", { username: normalizedUsername, email, fullName, phone });
-
       if (!normalizedUsername || normalizedUsername.length < 3 || normalizedUsername.length > 32) {
         throw new Error("Username must be 3-32 characters");
       }
 
-      console.log("📤 Sending signup request...");
       await auth.signup({
         username: normalizedUsername,
         email: email.trim(),
         password,
+        passwordConfirm: confirmPassword,
         fullName: fullName.trim(),
         phone: phone.trim(),
       });
-      console.log("✅ Signup successful!");
       setPassword("");
       // Redirect to refresh session
       setTimeout(() => {
@@ -123,7 +129,6 @@ export default function MediaWorkspaceSecure() {
       }, 500);
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : "Sign up failed. Please try again.";
-      console.error("❌ Signup error:", errorMsg, err);
       setLocalError(errorMsg);
     } finally {
       setBusy(false);
@@ -158,7 +163,7 @@ export default function MediaWorkspaceSecure() {
     setLocalError("");
 
     try {
-      await auth.resetPassword(resetToken, password);
+      await auth.resetPassword(email, resetToken, password, confirmPassword);
       setResetSuccess(true);
       setResetToken("");
       setPassword("");
@@ -254,7 +259,7 @@ export default function MediaWorkspaceSecure() {
           theme={lampThemes[accentIndex]}
           resetToken=""
           newPassword=""
-          confirmPassword=""
+          confirmPassword={confirmPassword}
           onEmailChange={setEmail}
           onFullNameChange={setFullName}
           onPhoneChange={setPhone}
@@ -268,7 +273,7 @@ export default function MediaWorkspaceSecure() {
           onCompletePasswordReset={() => {}}
           onResetTokenChange={() => {}}
           onNewPasswordChange={() => {}}
-          onConfirmPasswordChange={() => {}}
+          onConfirmPasswordChange={setConfirmPassword}
           onRememberMeChange={() => {}}
           onShowPasswordChange={setShowPassword}
           onSignIn={handleSignIn}
@@ -303,7 +308,7 @@ export default function MediaWorkspaceSecure() {
           theme={lampThemes[accentIndex]}
           resetToken=""
           newPassword=""
-          confirmPassword=""
+          confirmPassword={confirmPassword}
           onEmailChange={setEmail}
           onFullNameChange={setFullName}
           onPhoneChange={setPhone}
@@ -317,7 +322,7 @@ export default function MediaWorkspaceSecure() {
           onCompletePasswordReset={() => {}}
           onResetTokenChange={() => {}}
           onNewPasswordChange={() => {}}
-          onConfirmPasswordChange={() => {}}
+          onConfirmPasswordChange={setConfirmPassword}
           onRememberMeChange={() => {}}
           onShowPasswordChange={setShowPassword}
           onSignIn={() => goToSignIn()}
@@ -345,6 +350,8 @@ export default function MediaWorkspaceSecure() {
   if (screen === "reset-password") {
     return (
       <ResetPasswordScreen
+        email={email}
+        onEmailChange={setEmail}
         token={resetToken}
         onTokenChange={setResetToken}
         password={password}

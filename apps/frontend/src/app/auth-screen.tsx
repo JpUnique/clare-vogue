@@ -624,6 +624,19 @@ export default function AuthScreen({
                               </button>
                             </span>
                           </label>
+                          <label className="block text-sm font-medium text-white/75">
+                            Confirm password
+                            <input
+                              className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition placeholder:text-white/25 focus:border-[var(--auth-accent)] focus:ring-2 focus:ring-[var(--auth-accent)]/20"
+                              type={showPassword ? "text" : "password"}
+                              autoComplete="new-password"
+                              placeholder="Enter your password again"
+                              minLength={8}
+                              required
+                              value={confirmPassword}
+                              onChange={(event) => onConfirmPasswordChange(event.target.value)}
+                            />
+                          </label>
                           <button
                             className="flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-semibold text-[#11131a] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                             style={{ backgroundColor: theme.color }}

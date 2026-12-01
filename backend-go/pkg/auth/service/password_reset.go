@@ -6,41 +6,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/jpunique/clare-vogue/backend/pkg/auth/model"
 )
 
-func (s *Service) RequestPasswordReset(ctx context.Context, username string) error {
-	identifier := strings.TrimSpace(strings.ToLower(username))
-	email := identifier
-	if !strings.Contains(identifier, "@") {
-		resolved, err := s.repo.ResolveEmailByUsername(ctx, identifier)
-		if err != nil {
-			return fmt.Errorf("failed to resolve email: %w", err)
-		}
-		email = resolved
-	}
-	if email == "" {
-		return nil
-	}
-
-	account, err := s.repo.GetAccountByEmail(ctx, email)
-	if err != nil {
-		return fmt.Errorf("failed to get auth account: %w", err)
-	}
-	if account == nil {
-		return nil
-	}
-
-	token := uuid.New().String()
-	expiresAt := time.Now().Add(24 * time.Hour).Unix()
-	if err := s.repo.CreateResetToken(ctx, account.UserID, token, expiresAt); err != nil {
-		return fmt.Errorf("failed to create password reset token: %w", err)
-	}
-
-	// TODO: send the reset link by email; logged for now, as in the TypeScript backend.
-	fmt.Printf("Password reset token for %s: %s\n", email, token)
-	return nil
+func (s *Service) RequestPasswordReset(_ context.Context, _ string) error {
+	// Do not create unusable reset tokens or report success until delivery is configured.
+	return model.ErrResetDeliveryUnavailable
 }
 
 func (s *Service) ResetPassword(ctx context.Context, email, token, newPassword string) error {

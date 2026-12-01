@@ -8,10 +8,10 @@ import (
 )
 
 type PurchaseItemRepository interface {
-	CreatePurchaseItem(ctx context.Context, businessID, name string, quantity int, unitPrice float64) (*model.PurchaseItem, error)
+	CreatePurchaseItem(ctx context.Context, businessID, userID string, in model.CreatePurchaseItemRequest) (*model.PurchaseItem, error)
 	ListPurchaseItems(ctx context.Context, businessID string, limit, offset int) ([]*model.PurchaseItem, error)
 	GetPurchaseItem(ctx context.Context, itemID, businessID string) (*model.PurchaseItem, error)
-	UpdatePurchaseItem(ctx context.Context, itemID, businessID, name string, quantity int, unitPrice float64) (*model.PurchaseItem, error)
+	UpdatePurchaseItem(ctx context.Context, itemID, businessID string, in model.UpdatePurchaseItemRequest) (*model.PurchaseItem, error)
 	DeletePurchaseItem(ctx context.Context, itemID, businessID string) error
 }
 

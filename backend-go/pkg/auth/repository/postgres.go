@@ -147,12 +147,36 @@ func (r *postgres) GetUserBusinessID(ctx context.Context, userID string) (string
 	const query = `
 		SELECT business_id
 		FROM business_memberships
-		WHERE user_id = $1
-		LIMIT 1
+		WHERE user_id = $1 AND role = 'owner' AND status = 'active'
+		LIMIT 2
 	`
 
 	var businessID string
-	err := r.db.Pool().QueryRow(ctx, query, userID).Scan(&businessID)
+	err := r.db.WithRLSContext(ctx, userID, "", func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, query, userID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		var businessIDs []string
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				return err
+			}
+			businessIDs = append(businessIDs, id)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(businessIDs) > 1 {
+			return fmt.Errorf("user has multiple active owner memberships")
+		}
+		if len(businessIDs) == 1 {
+			businessID = businessIDs[0]
+		}
+		return nil
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", nil

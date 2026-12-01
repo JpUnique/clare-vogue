@@ -1,6 +1,9 @@
 package model
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 var ErrOrderNotFound = errors.New("order not found")
 
@@ -9,17 +12,19 @@ type Order struct {
 	ID         string
 	BusinessID string
 	CustomerID string
-	Status     string
-	CreatedAt  string
-	UpdatedAt  string
+	Reference  string
+	OrderDate  time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type OrderResponse struct {
-	ID         string `json:"id"`
-	CustomerID string `json:"customerId"`
-	Status     string `json:"status"`
-	CreatedAt  string `json:"createdAt"`
-	UpdatedAt  string `json:"updatedAt"`
+	ID         string    `json:"id"`
+	CustomerID string    `json:"customerId"`
+	Reference  string    `json:"reference"`
+	OrderDate  time.Time `json:"orderDate"`
+	CreatedAt  time.Time `json:"createdAt"`
+	UpdatedAt  time.Time `json:"updatedAt"`
 }
 
 type CreateOrderRequest struct {

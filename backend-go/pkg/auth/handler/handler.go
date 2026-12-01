@@ -145,7 +145,7 @@ func (h *Handler) Session(c *gin.Context) {
 }
 
 func (h *Handler) Logout(c *gin.Context) {
-	clearTokenCookies(c)
+	clearTokenCookies(c, h.sessionService.IsProduction())
 	c.JSON(200, gin.H{
 		"success": true,
 		"message": "You have been logged out.",
@@ -176,6 +176,10 @@ func (h *Handler) ForgotPassword(c *gin.Context) {
 	}
 
 	if err := h.service.RequestPasswordReset(c.Request.Context(), req.Username); err != nil {
+		if errors.Is(err, model.ErrResetDeliveryUnavailable) {
+			common.ServiceUnavailable(c, err.Error())
+			return
+		}
 		common.InternalServerError(c, fmt.Sprintf("Failed to request password reset: %v", err))
 		return
 	}
