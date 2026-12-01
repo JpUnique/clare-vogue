@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jpunique/clare-vogue/backend/pkg/auth"
+	authservice "github.com/jpunique/clare-vogue/backend/pkg/auth/service"
 	"github.com/jpunique/clare-vogue/backend/pkg/config"
 	"github.com/jpunique/clare-vogue/backend/pkg/database"
 )
@@ -51,7 +51,7 @@ func Run() error {
 	log.Println("Database health check passed")
 
 	// Initialize session service for JWT and cookie management
-	sessionService := auth.NewSessionService(
+	sessionService := authservice.NewSessionService(
 		cfg.JWTAccessSecret,
 		cfg.JWTRefreshSecret,
 		cfg.IsProduction(),
