@@ -67,6 +67,10 @@ func (h *Handler) UsernamePasswordReset(c *gin.Context) {
 		return
 	}
 	if err := h.service.RequestPasswordReset(c.Request.Context(), req.Username); err != nil {
+		if errors.Is(err, model.ErrResetDeliveryUnavailable) {
+			common.ServiceUnavailable(c, err.Error())
+			return
+		}
 		common.InternalServerError(c, err.Error())
 		return
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -38,6 +39,26 @@ func New(ctx context.Context, databaseURL string, maxConn int, timeout time.Dura
 
 func (db *DB) Pool() *pgxpool.Pool {
 	return db.pool
+}
+
+// WithRLSContext runs a query callback in a transaction with tenant session
+// settings applied locally, so they cannot leak to another pooled request.
+func (db *DB) WithRLSContext(ctx context.Context, userID, businessID string, fn func(pgx.Tx) error) error {
+	tx, err := db.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.current_user_id', $1, true)`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.current_business_id', $1, true)`, businessID); err != nil {
+		return err
+	}
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (db *DB) Close() error {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { getApiBaseUrl } from "./api-base-url";
 
 export type SecureAuthState = {
   status: "checking" | "unauthenticated" | "authenticated";
@@ -13,22 +14,18 @@ export type SecureAuthActions = {
     username: string;
     email: string;
     password: string;
+    passwordConfirm: string;
     fullName: string;
     phone: string;
   }) => Promise<void>;
   forgotPassword: (username: string) => Promise<void>;
-  resetPassword: (token: string, newPassword: string) => Promise<void>;
+  resetPassword: (email: string, token: string, newPassword: string, confirmPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   checkSession: () => Promise<void>;
   clearError: () => void;
 };
 
 type SecureAuthContextValue = SecureAuthState & SecureAuthActions;
-
-const API_BASE_URL =
-  typeof window !== "undefined"
-    ? `http://${window.location.hostname}:5001`
-    : "";
 
 /**
  * Secure Authentication Hook
@@ -47,18 +44,16 @@ export function useSecureAuth(): SecureAuthContextValue {
     loading: true,
   });
 
-  // Check session on mount
-  useEffect(() => {
-    checkSession();
-  }, []);
-
   const checkSession = useCallback(async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+      const apiBaseUrl = await getApiBaseUrl();
+      const sessionUrl = `${apiBaseUrl}/api/v1/auth/session`;
+      const sessionOptions: RequestInit = {
         method: "POST",
         credentials: "include", // Include cookies
         headers: { "Content-Type": "application/json" },
-      });
+      };
+      let response = await fetch(sessionUrl, sessionOptions);
 
       if (!response.ok) {
         setState({
@@ -70,7 +65,18 @@ export function useSecureAuth(): SecureAuthContextValue {
         return;
       }
 
-      const data = await response.json();
+      let data = await response.json();
+
+      if (!data.authenticated) {
+        const refreshed = await fetch(`${apiBaseUrl}/api/v1/auth/refresh`, {
+          method: "POST",
+          credentials: "include",
+        });
+        if (refreshed.ok) {
+          response = await fetch(sessionUrl, sessionOptions);
+          if (response.ok) data = await response.json();
+        }
+      }
 
       if (data.authenticated && data.user) {
         setState({
@@ -98,15 +104,21 @@ export function useSecureAuth(): SecureAuthContextValue {
     }
   }, []);
 
+  // Check the session when this hook mounts.
+  useEffect(() => {
+    const timeout = window.setTimeout(() => void checkSession(), 0);
+    return () => window.clearTimeout(timeout);
+  }, [checkSession]);
+
   const signin = useCallback(
     async (username: string, password: string) => {
       setState((s) => ({ ...s, error: null, loading: true }));
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/auth/sign-in`, {
+        const response = await fetch(`${await getApiBaseUrl()}/api/v1/auth/sign-in`, {
           method: "POST",
           credentials: "include", // Include cookies
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ emailOrUsername: username, password }),
         });
 
         if (!response.ok) {
@@ -141,22 +153,18 @@ export function useSecureAuth(): SecureAuthContextValue {
       username: string;
       email: string;
       password: string;
+      passwordConfirm: string;
       fullName: string;
       phone: string;
     }) => {
       setState((s) => ({ ...s, error: null, loading: true }));
       try {
-        console.log("🔗 API_BASE_URL:", API_BASE_URL);
-        console.log("📡 Fetching:", `${API_BASE_URL}/api/v1/auth/sign-up`);
-
-        const response = await fetch(`${API_BASE_URL}/api/v1/auth/sign-up`, {
+        const response = await fetch(`${await getApiBaseUrl()}/api/v1/auth/sign-up`, {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data),
         });
-
-        console.log("📥 Response status:", response.status);
 
         if (!response.ok) {
           const error = await response.json().catch(() => ({}));
@@ -164,8 +172,6 @@ export function useSecureAuth(): SecureAuthContextValue {
         }
 
         const result = await response.json();
-        console.log("✅ Signup response:", result);
-
         if (result.confirmationRequired) {
           setState((s) => ({
             ...s,
@@ -176,7 +182,6 @@ export function useSecureAuth(): SecureAuthContextValue {
           throw new Error("Email verification required");
         }
 
-        console.log("🎉 Setting authenticated state:", result.user);
         setState({
           status: "authenticated",
           user: result.user,
@@ -185,7 +190,6 @@ export function useSecureAuth(): SecureAuthContextValue {
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Sign up failed";
-        console.error("❌ Signup error in hook:", message, err);
         setState((s) => ({
           ...s,
           status: "unauthenticated",
@@ -202,7 +206,7 @@ export function useSecureAuth(): SecureAuthContextValue {
   const forgotPassword = useCallback(async (username: string) => {
     setState((s) => ({ ...s, error: null, loading: true }));
     try {
-      const response = await fetch(`${API_BASE_URL}/api/v1/auth/forgot-password`, {
+      const response = await fetch(`${await getApiBaseUrl()}/api/v1/auth/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username }),
@@ -231,13 +235,13 @@ export function useSecureAuth(): SecureAuthContextValue {
   }, []);
 
   const resetPassword = useCallback(
-    async (token: string, newPassword: string) => {
+    async (email: string, token: string, newPassword: string, confirmPassword: string) => {
       setState((s) => ({ ...s, error: null, loading: true }));
       try {
-        const response = await fetch(`${API_BASE_URL}/api/v1/auth/reset-password`, {
+        const response = await fetch(`${await getApiBaseUrl()}/api/v1/auth/reset-password`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token, newPassword }),
+          body: JSON.stringify({ email, token, newPassword, confirmPassword }),
         });
 
         if (!response.ok) {
@@ -266,7 +270,7 @@ export function useSecureAuth(): SecureAuthContextValue {
   const logout = useCallback(async () => {
     setState((s) => ({ ...s, loading: true }));
     try {
-      await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+      await fetch(`${await getApiBaseUrl()}/api/v1/auth/logout`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

@@ -57,15 +57,14 @@ func (h *Handler) CreatePurchaseItem(c *gin.Context) {
 		return
 	}
 
-	businessID := common.GetBusinessID(c)
-	if businessID == "" {
-		common.Unauthorized(c, "Business context required")
+	businessID, userID, ok := businessContext(c)
+	if !ok {
 		return
 	}
 
-	item, err := h.service.CreatePurchaseItem(c.Request.Context(), businessID, req.Name, req.Quantity, req.UnitPrice)
+	item, err := h.service.CreatePurchaseItem(c.Request.Context(), businessID, userID, req)
 	if err != nil {
-		common.BadRequest(c, err.Error())
+		respondError(c, err)
 		return
 	}
 
@@ -131,9 +130,9 @@ func (h *Handler) UpdatePurchaseItem(c *gin.Context) {
 		return
 	}
 
-	item, err := h.service.UpdatePurchaseItem(c.Request.Context(), c.Param("itemId"), businessID, req.Name, req.Quantity, req.UnitPrice)
+	item, err := h.service.UpdatePurchaseItem(c.Request.Context(), c.Param("itemId"), businessID, req)
 	if err != nil {
-		common.BadRequest(c, err.Error())
+		respondError(c, err)
 		return
 	}
 

@@ -33,27 +33,34 @@ func (r *postgresRepository) ListAppointments(ctx context.Context, businessID st
 		WHERE a.business_id = $1
 		ORDER BY a.scheduled_at ASC`
 
-	rows, err := r.db.Pool().Query(ctx, query, businessID)
+	items := make([]*model.AppointmentListItem, 0)
+	err := r.db.WithRLSContext(ctx, "", businessID, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, query, businessID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var a model.AppointmentListItem
+			if err := rows.Scan(&a.ID, &a.CustomerID, &a.CustomerName, &a.OrderID, &a.OrderReference, &a.GarmentID,
+				&a.Type, &a.ScheduledAt, &a.Status, &a.Notes, &a.CreatedAt, &a.UpdatedAt); err != nil {
+				return fmt.Errorf("failed to scan appointment: %w", err)
+			}
+			items = append(items, &a)
+		}
+		return rows.Err()
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list appointments: %w", err)
 	}
-	defer rows.Close()
-
-	items := []*model.AppointmentListItem{}
-	for rows.Next() {
-		var a model.AppointmentListItem
-		if err := rows.Scan(&a.ID, &a.CustomerID, &a.CustomerName, &a.OrderID, &a.OrderReference, &a.GarmentID,
-			&a.Type, &a.ScheduledAt, &a.Status, &a.Notes, &a.CreatedAt, &a.UpdatedAt); err != nil {
-			return nil, fmt.Errorf("failed to scan appointment: %w", err)
-		}
-		items = append(items, &a)
-	}
-	return items, rows.Err()
+	return items, nil
 }
 
 func (r *postgresRepository) CustomerExists(ctx context.Context, businessID, customerID string) (bool, error) {
 	var one int
-	err := r.db.Pool().QueryRow(ctx, `SELECT 1 FROM customers WHERE id = $1 AND business_id = $2`, customerID, businessID).Scan(&one)
+	err := r.db.WithRLSContext(ctx, "", businessID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT 1 FROM customers WHERE id = $1 AND business_id = $2`, customerID, businessID).Scan(&one)
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
@@ -65,7 +72,9 @@ func (r *postgresRepository) CustomerExists(ctx context.Context, businessID, cus
 
 func (r *postgresRepository) GetOrderCustomerID(ctx context.Context, businessID, orderID string) (string, error) {
 	var customerID string
-	err := r.db.Pool().QueryRow(ctx, `SELECT customer_id FROM orders WHERE id = $1 AND business_id = $2`, orderID, businessID).Scan(&customerID)
+	err := r.db.WithRLSContext(ctx, "", businessID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT customer_id FROM orders WHERE id = $1 AND business_id = $2`, orderID, businessID).Scan(&customerID)
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", nil
@@ -77,9 +86,10 @@ func (r *postgresRepository) GetOrderCustomerID(ctx context.Context, businessID,
 
 func (r *postgresRepository) GarmentBelongsToOrder(ctx context.Context, businessID, garmentID, orderID, customerID string) (bool, error) {
 	var one int
-	err := r.db.Pool().QueryRow(ctx,
-		`SELECT 1 FROM garments WHERE id = $1 AND business_id = $2 AND order_id = $3 AND customer_id = $4`,
-		garmentID, businessID, orderID, customerID).Scan(&one)
+	err := r.db.WithRLSContext(ctx, "", businessID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT 1 FROM garments WHERE id = $1 AND business_id = $2 AND order_id = $3 AND customer_id = $4`,
+			garmentID, businessID, orderID, customerID).Scan(&one)
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
@@ -96,8 +106,13 @@ func (r *postgresRepository) CreateAppointment(ctx context.Context, in model.New
 		VALUES ($1, $2, $3, $4, $5::atelier_appointment_type, $6, $7::atelier_appointment_status, $8, $9)
 		RETURNING ` + appointmentColumns
 
-	a, err := scanAppointment(r.db.Pool().QueryRow(ctx, query,
-		in.BusinessID, in.CustomerID, in.OrderID, in.GarmentID, in.Type, in.ScheduledAt, in.Status, in.Notes, in.CreatedBy))
+	var a *model.Appointment
+	err := r.db.WithRLSContext(ctx, in.CreatedBy, in.BusinessID, func(tx pgx.Tx) error {
+		var err error
+		a, err = scanAppointment(tx.QueryRow(ctx, query,
+			in.BusinessID, in.CustomerID, in.OrderID, in.GarmentID, in.Type, in.ScheduledAt, in.Status, in.Notes, in.CreatedBy))
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create appointment: %w", err)
 	}
@@ -114,8 +129,13 @@ func (r *postgresRepository) UpdateAppointment(ctx context.Context, businessID, 
 		WHERE id = $1 AND business_id = $2
 		RETURNING ` + appointmentColumns
 
-	a, err := scanAppointment(r.db.Pool().QueryRow(ctx, query,
-		appointmentID, businessID, in.Status, in.ScheduledAt, in.NotesSet, in.Notes))
+	var a *model.Appointment
+	err := r.db.WithRLSContext(ctx, "", businessID, func(tx pgx.Tx) error {
+		var err error
+		a, err = scanAppointment(tx.QueryRow(ctx, query,
+			appointmentID, businessID, in.Status, in.ScheduledAt, in.NotesSet, in.Notes))
+		return err
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil

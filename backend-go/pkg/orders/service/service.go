@@ -19,7 +19,8 @@ func toResponse(o *model.Order) *model.OrderResponse {
 	return &model.OrderResponse{
 		ID:         o.ID,
 		CustomerID: o.CustomerID,
-		Status:     o.Status,
+		Reference:  o.Reference,
+		OrderDate:  o.OrderDate,
 		CreatedAt:  o.CreatedAt,
 		UpdatedAt:  o.UpdatedAt,
 	}

@@ -44,6 +44,13 @@ func InternalServerError(c *gin.Context, message string) {
 	})
 }
 
+func ServiceUnavailable(c *gin.Context, message string) {
+	c.JSON(503, ErrorResponse{
+		Error:   "SERVICE_UNAVAILABLE",
+		Message: message,
+	})
+}
+
 type SuccessResponse struct {
 	Success bool        `json:"success"`
 	Data    interface{} `json:"data,omitempty"`

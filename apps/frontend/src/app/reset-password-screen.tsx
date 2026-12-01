@@ -3,6 +3,8 @@
 import { FormEvent, useState } from "react";
 
 type ResetPasswordScreenProps = {
+  email: string;
+  onEmailChange: (email: string) => void;
   token: string;
   onTokenChange: (token: string) => void;
   password: string;
@@ -19,6 +21,8 @@ type ResetPasswordScreenProps = {
 };
 
 export default function ResetPasswordScreen({
+  email,
+  onEmailChange,
   token,
   onTokenChange,
   password,
@@ -53,6 +57,17 @@ export default function ResetPasswordScreen({
             </div>
           ) : (
             <form onSubmit={onSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-2">Email</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => onEmailChange(e.target.value)}
+                  className="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded text-white"
+                  required
+                  disabled={busy}
+                />
+              </div>
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-2">
                   Reset Code

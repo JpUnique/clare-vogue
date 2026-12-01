@@ -80,6 +80,13 @@ type Order = {
   garments: Garment[];
 };
 
+type OrderRecord = {
+  id: string;
+  customerId: string;
+  reference: string;
+  orderDate: string;
+};
+
 type PurchaseItem = {
   id: string;
   name: string;
@@ -335,9 +342,9 @@ export default function LiveWorkroom({
     setLoading(true);
     setError("");
     const results = await Promise.allSettled([
-      request<Customer[]>("/customers?limit=100&offset=0"),
-      request<Omit<Order, "garments">[]>("/orders?limit=100&offset=0"),
-      request<PurchaseItem[]>("/purchase-items"),
+      request<{ customers: Customer[] }>("/customers?limit=100&offset=0"),
+      request<{ orders: OrderRecord[] }>("/orders?limit=100&offset=0"),
+      request<{ items: PurchaseItem[] }>("/purchase-items"),
       request<Appointment[]>("/appointments"),
       request<ClientStory[]>("/client-stories"),
     ]);
@@ -351,20 +358,40 @@ export default function LiveWorkroom({
     ] = results;
 
     if (customerResult.status === "fulfilled") {
-      setCustomers(customerResult.value);
+      const rows = customerResult.value.customers ?? [];
+      setCustomers(rows);
       setSelectedCustomerId(
-        (current) => current || customerResult.value[0]?.id || "",
+        (current) => current || rows[0]?.id || "",
       );
     } else failures.push(`Customers: ${messageOf(customerResult.reason)}`);
 
     if (orderResult.status === "fulfilled") {
+      const customerNames = new Map(
+        (customerResult.status === "fulfilled" ? customerResult.value.customers ?? [] : [])
+          .map((customer) => [customer.id, customer.name]),
+      );
       const withGarments = await Promise.all(
-        orderResult.value.map(async (order) => ({
-          ...order,
-          garments: await request<Garment[]>(
+        (orderResult.value.orders ?? []).map(async (order) => {
+          const garments = await request<Garment[]>(
             `/orders/${encodeURIComponent(order.id)}/garments`,
-          ),
-        })),
+          );
+          const activeGarments = garments.filter((g) => g.stage !== "cancelled");
+          const allCancelled = garments.length > 0 && activeGarments.length === 0;
+          const allDelivered = activeGarments.length > 0 && activeGarments.every((g) => g.stage === "delivered");
+          return {
+            ...order,
+            customerName: customerNames.get(order.customerId) ?? "Customer",
+            reference: order.reference,
+            summary: {
+              status: allCancelled ? "cancelled" : allDelivered ? "completed" : garments.length ? "in_progress" : "pending",
+              garmentCount: garments.length,
+              activeCount: activeGarments.length,
+              blockedCount: garments.filter((g) => Boolean(g.blockedAt)).length,
+              totalAgreedPrice: garments.reduce((sum, g) => sum + Number(g.agreedPrice ?? 0), 0).toFixed(2),
+            },
+            garments,
+          } satisfies Order;
+        }),
       ).catch((cause: unknown) => {
         failures.push(`Garments: ${messageOf(cause)}`);
         return [];
@@ -373,7 +400,7 @@ export default function LiveWorkroom({
       setSelectedOrderId((current) => current || withGarments[0]?.id || "");
     } else failures.push(`Orders: ${messageOf(orderResult.reason)}`);
 
-    if (itemResult.status === "fulfilled") setItems(itemResult.value);
+    if (itemResult.status === "fulfilled") setItems(itemResult.value.items ?? []);
     else failures.push(`Purchase list: ${messageOf(itemResult.reason)}`);
 
     if (appointmentResult.status === "fulfilled")
@@ -751,18 +778,19 @@ export default function LiveWorkroom({
             submit(
               event,
               async (form) => {
-                await request("/orders", {
+                const order = await request<{ id: string }>("/orders", {
                   method: "POST",
                   body: JSON.stringify({
                     customerId: String(form.get("customerId")),
-                    garments: [
-                      {
-                        description: String(form.get("description")),
-                        dueDate: form.get("dueDate") || undefined,
-                        agreedPrice: form.get("agreedPrice") || undefined,
-                        materialSource: "unknown",
-                      },
-                    ],
+                  }),
+                });
+                await request(`/orders/${encodeURIComponent(order.id)}/garments`, {
+                  method: "POST",
+                  body: JSON.stringify({
+                    description: String(form.get("description")),
+                    dueDate: String(form.get("dueDate") || "") || undefined,
+                    agreedPrice: String(form.get("agreedPrice") || "") || undefined,
+                    materialSource: "unknown",
                   }),
                 });
               },

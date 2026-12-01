@@ -37,9 +37,17 @@ func newAuthMiddleware(sessionService *authservice.SessionService, accounts *aut
 
 		// Set business_id from user's business membership
 		businessID, err := accounts.UserBusinessID(c.Request.Context(), payload.UserID)
-		if err == nil && businessID != "" {
-			c.Set("business_id", businessID)
+		if err != nil {
+			c.JSON(500, gin.H{"statusCode": 500, "error": "Internal Server Error", "message": "Could not load business membership."})
+			c.Abort()
+			return
 		}
+		if businessID == "" {
+			c.JSON(403, gin.H{"statusCode": 403, "error": "Forbidden", "message": "An active business membership is required."})
+			c.Abort()
+			return
+		}
+		c.Set("business_id", businessID)
 
 		c.Next()
 	}
